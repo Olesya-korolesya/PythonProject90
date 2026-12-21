@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ретро-волна 90-х — Магазин одежды</title>
+    <!-- ?v=5 принудительно сбрасывает кэш браузера -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=5">
+    <style>
+        .disco-banner {
+            position: relative !important;
+            display: block !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 150px !important;
+            padding: 28px 16px 65px !important;
+            margin: 0 !important;
+            text-align: center !important;
+            background: linear-gradient(180deg, #003545 0%, #006d77 50%, #00a896 100%) !important;
+            overflow: hidden !important;
+            border-top: 2px solid #90e0ef !important;
+            border-bottom: 3px solid #caf0f8 !important;
+        }
+        .disco-banner > * {
+            position: relative;
+            z-index: 3;
+        }
+        @keyframes oceanWaveFront {
+            0% { transform: translateX(0) translateY(0); }
+            50% { transform: translateX(-25%) translateY(-4px); }
+            100% { transform: translateX(-50%) translateY(0); }
+        }
+        @keyframes oceanWaveBack {
+            0% { transform: translateX(0) translateY(0); }
+            50% { transform: translateX(-25%) translateY(3px); }
+            100% { transform: translateX(-50%) translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. VHS Бегущая строка -->
+    <div class="vhs-ticker-wrap">
+        <marquee id="vhsTickerText" scrollamount="5">📼 ДОБРО ПОЖАЛОВАТЬ В ИНТЕРНЕТ-МАГАЗИН 90-Х! ЖМИТЕ НА ТОВАРЫ, ТОРГУЙТЕСЬ С ПРОДАВЦОМ!</marquee>
+    </div>
+
+    <!-- Шапка сайта -->
+    <header style="margin-top: 24px;">
+        <div class="container nav-bar">
+            <div class="nav-links" style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <a class="brand-logo" onclick="switchMode('all')">
+                    📼 Интернет-магазин <span class="brand-badge">90-х</span>
+                </a>
+                <button class="btn" id="music-toggle" onclick="toggleBgMusic()">🔊 Музыка</button>
+                <button class="btn active" id="tab-all" onclick="switchMode('all')">Все товары</button>
+                <button class="btn" id="tab-popular" onclick="switchMode('popular')">Популярные</button>
+                <span id="category-indicator" style="display:none; align-self:center; font-size:14px; color:var(--muted);"></span>
+            </div>
+            <button class="btn btn-primary" onclick="openCartModal()">🛒 Корзина (<span id="cart-count">0</span>)</button>
+        </div>
+    </header>
+
+    <!-- Баннер с живой волной -->
+    <div class="disco-banner" id="disco-banner">
+        <h1 class="disco-title" style="position: relative; z-index: 2; margin: 0;">
+            <span style="--i:0">Р</span>
+            <span style="--i:1">Е</span>
+            <span style="--i:2">Т</span>
+            <span style="--i:3">Р</span>
+            <span style="--i:4">О</span>
+            <span style="--i:5">&nbsp;</span>
+            <span style="--i:6">9</span>
+            <span style="--i:7">0</span>
+            <span style="--i:8">-</span>
+            <span style="--i:9">Х</span>
+            <span style="--i:10">&nbsp;</span>
+            <span style="--i:11">В</span>
+            <span style="--i:12">О</span>
+            <span style="--i:13">Л</span>
+            <span style="--i:14">Н</span>
+            <span style="--i:15">А</span>
+        </h1>
+        <canvas id="oceanCanvas" style="position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: 70px; display: block; pointer-events: none; z-index: 1;"></canvas>
+    </div>
+
+    <!-- 2. Нижний док с кнопками -->
+    <div class="retro-dock">
+        <button class="win95-btn" onclick="openBargainModal()">🤝 Поторговаться</button>
+        <button class="win95-btn" onclick="downloadRetroReceipt()">🧾 Ретро-Чек</button>
+    </div>
+
+    <!-- 3. Окно торга Windows 95 -->
+    <div id="bargainModal" class="win95-box">
+        <div class="win95-header">
+            <span>💬 Интернет-магазин.exe — Торг с продавцом</span>
+            <button class="win95-btn" style="padding: 0 5px;" onclick="closeBargainModal()">X</button>
+        </div>
+        <div style="padding: 12px;">
+            <p style="margin-top: 0; font-size: 13px;">Сумма Вашей корзины: <b id="modalCartTotal">5500</b> ₽</p>
+            <label style="font-size: 12px;">Ваша цена (₽):</label>
+            <input type="number" id="offeredPriceInput" class="win95-input" placeholder="Например: 4900">
+            <div id="sellerReply" style="margin: 10px 0; padding: 8px; background: #fff; border: 1px inset #808080; font-size: 12px; min-height: 40px;">
+                Ну что, почем заберете? Предлагайте!
+            </div>
+            <button class="win95-btn" style="width: 100%;" onclick="sendBargain()">Предложить цену</button>
+        </div>
+    </div>
+
+    <!-- Основной контент: фильтры + витрина -->
+    <div class="container layout">
+        <aside class="sidebar" id="filter-sidebar">
+            <h3>Фильтры</h3>
+            <div class="retro-search-box" style="margin-bottom: 15px;">
+                <label for="productSearchInput" style="font-weight: bold; display: block; margin-bottom: 5px;">
+                    🔍 Поиск по товарам:
+                </label>
+                <input type="text" id="productSearchInput" placeholder="Например: Футболка, Titanic, Костюм..." style="padding: 8px 12px; width: 100%; max-width: 320px; border: 2px solid #333; font-family: inherit;" />
+            </div>
+
+            <form id="filter-form" onsubmit="applyFilters(event)">
+                <div class="form-group">
+                    <label for="min_price">Цена от</label>
+                    <input type="number" id="min_price" name="min_price" class="form-control" min="0" step="0.01" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label for="max_price">Цена до</label>
+                    <input type="number" id="max_price" name="max_price" class="form-control" min="0" step="0.01" placeholder="100000">
+                </div>
+                <div class="form-group">
+                    <label for="in_stock">Наличие</label>
+                    <select id="in_stock" name="in_stock" class="form-control">
+                        <option value="">Все товары</option>
+                        <option value="true">В наличии</option>
+                        <option value="false">Нет в наличии</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; margin-bottom:8px;">Применить</button>
+                <button type="button" class="btn" style="width:100%;" onclick="resetFilters()">Сбросить</button>
+            </form>
+        </aside>
+
+        <main>
+            <div class="toolbar">
+                <div id="total-count" style="font-size: 14px; color: var(--muted);">Загрузка...</div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <label for="page-size" style="font-size: 14px; color: var(--muted);">На странице:</label>
+                    <select id="page-size" class="form-control" style="width: auto;" onchange="changePageSize(this.value)">
+                        <option value="10" selected>10</option>
+                        <option value="20">20</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="catalogErrorBox" style="display: none; text-align: center; padding: 30px; border: 2px dashed #555; margin: 20px 0; background: #fffbe6;">
+                <p style="font-size: 16px; margin-bottom: 12px;">
+                    📼 Кассета зажевалась — не удалось загрузить товары с сервера!
+                </p>
+                <button type="button" onclick="reloadShowcase()" style="padding: 10px 20px; font-family: inherit; font-weight: bold; cursor: pointer; background: #ffd700; border: 2px solid #000;">
+                    🔄 Обновить витрину
+                </button>
+            </div>
+
+            <div id="products-grid" class="grid"></div>
+
+            <div class="pagination">
+                <button class="btn" id="prev-btn" onclick="changePage(-1)" disabled>← Назад</button>
+                <span id="page-info" style="font-size: 14px;">Страница 1</span>
+                <button class="btn" id="next-btn" onclick="changePage(1)" disabled>Вперёд →</button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Модальное окно деталей товара -->
+    <div class="modal-backdrop" id="detail-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="detail-name" style="font-size: 20px;"></h2>
+                <button class="close-btn" onclick="closeModal('detail-modal')">&times;</button>
+            </div>
+            <div id="detail-body"></div>
+        </div>
+    </div>
+
+    <!-- Модальное окно корзины -->
+    <div class="modal-backdrop" id="cart-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 style="font-size: 20px;">Корзина</h2>
+                <button class="close-btn" onclick="closeModal('cart-modal')">&times;</button>
+            </div>
+            <div id="cart-body"></div>
+            <div id="cart-footer" style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center;">
+                <strong id="cart-total">Итого: 0 ₽</strong>
+                <button class="btn btn-primary" onclick="checkoutCart()">Оформить заказ</button>
+            </div>
+        </div>
+    </div>
+
+        <!-- Подвал -->
+    <footer class="retro-footer">
+        <div class="retro-footer-container">
+            <details class="retro-footer-col retro-accordion">
+                <summary><h4>📼 О нас</h4></summary>
+                <div class="accordion-body">
+                    <p>ООО «РЕТРО 90-х ВОЛНА» — культовая одежда и вещи из эпохи видеосалонов, кассет и первых рынков!</p>
+                </div>
+            </details>
+
+            <details class="retro-footer-col retro-accordion">
+                <summary><h4>🚚 Доставка</h4></summary>
+                <div class="accordion-body">
+                    <ul>
+                        <li>Почта России (бандероль с наложенным платежом)</li>
+                        <li>Курьерская доставка до двери</li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="retro-footer-col retro-accordion">
+                <summary><h4>💵 Оплата</h4></summary>
+                <div class="accordion-body">
+                    <ul>
+                        <li>Наличными курьеру или на почте</li>
+                        <li>По согласованной цене после торга 🤝</li>
+                        <li>Выдача кассового ретро-чека 🧾</li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="retro-footer-col retro-accordion">
+                <summary><h4>🛡 Гарантии</h4></summary>
+                <div class="accordion-body">
+                    <ul>
+                        <li>Обмен и возврат в течение 14 дней</li>
+                        <li>Проверка качества швов и фурнитуры</li>
+                        <li>Честная сделка без скрытых наценок</li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="retro-footer-col retro-accordion">
+                <summary><h4>☎ Контакты</h4></summary>
+                <div class="accordion-body">
+                    <p>Тел.: +7 (8482) 90-98-19</p>
+                    <p>Эл. почта: retro_90h_volna@gmail.com</p>
+                </div>
+            </details>
+        </div>
+
+        <div class="retro-footer-bottom">
+            © 1990–2026 ООО «РЕТРО 90-х ВОЛНА». Все права защищены.
+        </div>
+    </footer>
+
+    <!-- Основной скрипт магазина -->
+    <script src="{% static 'js/main.js' %}?v=5"></script>
+
+    <!-- Скрипт анимации волны и звука прибоя -->
+    <script>
+        // 1. НАСТОЯЩАЯ ЖИВАЯ ВОЛНА НА CANVAS
+        (function initCanvasWaves() {
+            const canvas = document.getElementById('oceanCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let phase = 0;
+
+            function resize() {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            function drawWave(amplitude, wavelength, speed, color, foamColor, yOffset) {
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height);
+                for (let x = 0; x <= canvas.width; x++) {
+                    const y = Math.sin(x * wavelength + phase * speed) * amplitude
+                            + Math.cos(x * wavelength * 0.5 - phase * speed * 0.7) * (amplitude * 0.4)
+                            + yOffset;
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(canvas.width, canvas.height);
+                ctx.closePath();
+                ctx.fillStyle = color;
+                ctx.fill();
+
+                if (foamColor) {
+                    ctx.strokeStyle = foamColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawWave(9, 0.012, 0.03, 'rgba(0, 180, 216, 0.45)', null, 28);
+                drawWave(11, 0.018, -0.045, 'rgba(72, 202, 228, 0.55)', 'rgba(202, 240, 248, 0.5)', 38);
+                drawWave(8, 0.025, 0.06, 'rgba(144, 224, 239, 0.65)', 'rgba(255, 255, 255, 0.85)', 48);
+                phase += 1;
+                requestAnimationFrame(animate);
+            }
+            animate();
+        })();
+
+        // 2. ШУМ МОРЯ (КОГДА НЕТ ДРУГОЙ МУЗЫКИ)
+        (function initSeaAudio() {
+            let audioCtx = null;
+            let seaGain = null;
+            let seaActive = false;
+
+            function buildSeaNoise() {
+                if (audioCtx) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                const bufferSize = audioCtx.sampleRate * 5;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                let lastOut = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    data[i] = (lastOut + (0.02 * white)) / 1.02;
+                    lastOut = data[i];
+                    data[i] *= 1.8;
+                }
+
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                noise.loop = true;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 380;
+
+                seaGain = audioCtx.createGain();
+                seaGain.gain.value = 0.001;
+
+                noise.connect(filter);
+                filter.connect(seaGain);
+                seaGain.connect(audioCtx.destination);
+                noise.start(0);
+
+                setInterval(() => {
+                    if (!seaActive || !audioCtx || audioCtx.state !== 'running') return;
+                    const t = audioCtx.currentTime;
+                    seaGain.gain.cancelScheduledValues(t);
+                    seaGain.gain.setValueAtTime(seaGain.gain.value, t);
+                    seaGain.gain.linearRampToValueAtTime(0.35, t + 3.0);
+                    seaGain.gain.linearRampToValueAtTime(0.06, t + 6.0);
+                }, 6000);
+            }
+
+            function updateSeaState() {
+                const banner = document.getElementById('disco-banner');
+                const musicPlaying = banner && banner.classList.contains('is-playing');
+                const anyAudioTag = Array.from(document.querySelectorAll('audio, video')).some(a => !a.paused && !a.muted);
+
+                if (musicPlaying || anyAudioTag) {
+                    if (seaActive && audioCtx && seaGain) {
+                        seaGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                        seaGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+                        seaActive = false;
+                    }
+                } else {
+                    buildSeaNoise();
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    if (audioCtx.state === 'running' && !seaActive) {
+                        seaGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                        seaGain.gain.linearRampToValueAtTime(0.22, audioCtx.currentTime + 0.5);
+                        seaActive = true;
+                    }
+                }
+            }
+
+            document.addEventListener('click', updateSeaState);
+            setInterval(updateSeaState, 700);
+        })();
+    </script>
+</body>
+</html>
+
